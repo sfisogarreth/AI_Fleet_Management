@@ -1,0 +1,122 @@
+Login Page (login.html)
+
+Username/password form.
+
+Role‑based redirect (Admin → dashboard, Operator → limited view).
+
+Error messages for invalid login.
+
+Main Dashboard (dashboard.html)
+
+Live status cards: battery %, distance, errors.
+
+Map/warehouse view: simple chart or schematic.
+
+Task control panel: buttons/forms to send commands.
+
+Validation: prevent invalid inputs (negative stock, wrong coordinates).
+
+Reports Page (reports.html)
+
+List of available reports (Fleet Efficiency, Maintenance Prediction, Inventory Levels).
+
+Download buttons (PDF/CSV).
+
+Table previews with pagination.
+
+AI Insights Page (ai_insights.html)
+
+Predictions with confidence scores.
+
+Graphs (battery decay trends, sorting speed).
+
+Alerts: “Car 2 predicted failure in 5 minutes.”
+
+Settings/Backup Page
+
+Show last backup timestamp.
+
+Button to trigger manual backup.
+
+Cloud sync status indicator.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+🔑 Core Dashboard Sections
+Login & Role Management
+
+Secure login (Admin vs Operator vs Viewer).
+
+Session timeout + password hashing.
+
+Role‑based views (Admin sees controls, Operator sees tasks, Viewer sees reports only).
+
+Live Monitoring Panel
+
+Real‑time robot/car status (battery %, distance, errors).
+
+Map or schematic view (fleet location OR warehouse bins).
+
+Traffic light indicators (green = healthy, yellow = warning, red = error).
+
+Task Control / Commands
+
+Buttons/forms to assign tasks (e.g., “Send Car 1 to charging station” or “Sort red box”).
+
+Validation checks (no invalid coordinates, no negative stock).
+
+Queue of pending tasks with timestamps.
+
+Database Integration
+
+Tables displayed in the UI (Cars, Battery_Logs, Routes, Maintenance_History OR Items, Sorting_History).
+
+Search/filter options (by Car_ID, date, error type).
+
+Export to CSV/PDF.
+
+Reports Section
+
+Auto‑generated PDF reports (3–5 types):
+
+Fleet Efficiency / Inventory Levels
+
+Battery Prediction / Robot Error Log
+
+Maintenance Schedule / Demand Forecast
+
+Download button for each report.
+
+AI Insights Panel
+
+Predictions (e.g., “Car 2 battery failure in 5 minutes”).
+
+Confidence scores (e.g., 87% confidence).
+
+Graphs showing trends (battery decay, sorting speed).
+
+System Backup & Cloud Sync
+
+Status indicator: “Last backup: 20:15, AWS S3”.
+
+Manual backup trigger button.
+
+🎨 Design Tips
+Use tabs or sidebar navigation: Dashboard, Reports, AI Insights, Settings.
+
+Keep charts and graphs (battery %, items sorted per hour) — examiners love visuals.
+
+Add alerts/notifications: pop‑ups when a robot fails or a task completes.
+
+Make sure forms validate inputs (no empty fields, correct ranges).
