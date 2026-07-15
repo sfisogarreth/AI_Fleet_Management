@@ -1,7 +1,0 @@
-﻿Rubric Module,Your Folder,Contains
-**API Module**,`backend_python/api/`,Flask REST endpoints
-**AI Prediction Module**,`backend_python/ai_engine/`,ML model training + prediction
-**Data Pipeline Module**,`backend_python/data_pipeline/`,"Sensor reading, validation, DB inserts"
-**Report Module**,`backend_python/reports/`,PDF generation
-**User Interface Module**,`frontend_python/app/`,"Dashboard, login, HTML templates"
-**Hardware Control Module**,`hardware_cpp/src/`,C++ Arduino code

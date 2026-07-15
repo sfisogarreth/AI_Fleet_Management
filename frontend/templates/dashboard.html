@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - AI Self-Driving Car{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Status Bar -->
+<div class="grid grid-4" style="margin-bottom: 20px;">
+    <div class="card stat-card success">
+        <div class="stat-value" id="stat-speed">0</div>
+        <div class="stat-label">Speed (units)</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value" id="stat-distance">0</div>
+        <div class="stat-label">Distance (cm)</div>
+    </div>
+    <div class="card stat-card warning">
+        <div class="stat-value" id="stat-steering">0°</div>
+        <div class="stat-label">Steering Angle</div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-value">
+            <span id="connection-status" class="badge badge-danger">Disconnected</span>
+        </div>
+        <div class="stat-label">Connection</div>
+    </div>
+</div>
+
+<div class="dashboard-grid">
+    <!-- Camera Feed -->
+    <div class="card dashboard-main">
+        <div class="card-header">
+            <span class="card-title">📷 Camera Feed</span>
+            <span class="badge badge-success">LIVE</span>
+        </div>
+        <div class="camera-feed" id="camera-feed">
+            <span>📷 Waiting for camera feed...</span>
+        </div>
+    </div>
+
+    <!-- Control Panel -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">🎮 Control Panel</span>
+        </div>
+
+        <div class="mode-selector">
+            <button class="mode-btn active" data-mode="manual">Manual</button>
+            <button class="mode-btn" data-mode="auto">Auto</button>
+            <button class="mode-btn" data-mode="assist">Assist</button>
+        </div>
+
+        <div class="control-panel">
+            <div class="control-row">
+                <span class="control-label">Speed</span>
+                <input type="range" class="slider" id="speed-slider" min="0" max="100" value="0">
+                <span id="speed-value" style="min-width: 40px; text-align: right;">0</span>
+            </div>
+            <div class="control-row">
+                <span class="control-label">Steering</span>
+                <input type="range" class="slider" id="steering-slider" min="-45" max="45" value="0">
+                <span id="steering-value" style="min-width: 40px; text-align: right;">0°</span>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 16px;">
+            <div class="steering-wheel" id="steering-wheel"></div>
+            <div class="steering-label">Steering Wheel</div>
+        </div>
+
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button class="btn btn-danger" id="emergency-stop" style="flex: 1;">
+                🛑 Emergency Stop
+            </button>
+        </div>
+    </div>
+
+    <!-- Sensor Readings -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">📡 Sensor Readings</span>
+        </div>
+        <div class="sensor-grid">
+            <div class="sensor-item" id="sensor-ultrasonic">
+                <div class="sensor-icon">📏</div>
+                <div class="sensor-name">Ultrasonic</div>
+                <div class="sensor-value">--</div>
+                <div class="sensor-unit">cm</div>
+            </div>
+            <div class="sensor-item" id="sensor-speed">
+                <div class="sensor-icon">⚡</div>
+                <div class="sensor-name">Speed</div>
+                <div class="sensor-value">--</div>
+                <div class="sensor-unit">units</div>
+            </div>
+            <div class="sensor-item" id="sensor-temperature">
+                <div class="sensor-icon">🌡️</div>
+                <div class="sensor-name">Temperature</div>
+                <div class="sensor-value">--</div>
+                <div class="sensor-unit">°C</div>
+            </div>
+            <div class="sensor-item" id="sensor-battery">
+                <div class="sensor-icon">🔋</div>
+                <div class="sensor-name">Battery</div>
+                <div class="sensor-value">--</div>
+                <div class="sensor-unit">%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Speed Gauge -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">🏎️ Speed</span>
+        </div>
+        <div class="speed-gauge" id="speed-gauge">
+            <svg width="150" height="150" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="45" fill="none" stroke="#334155" stroke-width="8"/>
+                <circle class="progress" cx="50" cy="50" r="45" fill="none" stroke="#2563eb"
+                        stroke-width="8" stroke-dasharray="283" stroke-dashoffset="283"
+                        stroke-linecap="round"/>
+            </svg>
+            <div class="speed-value">0</div>
+        </div>
+        <div class="speed-label">Current Speed</div>
+    </div>
+
+    <!-- ML Predictions -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">🤖 ML Predictions</span>
+        </div>
+        <div id="ml-predictions">
+            <div class="ml-card">
+                <div class="ml-icon">🚦</div>
+                <div class="ml-info">
+                    <div class="ml-name">Color Classifier</div>
+                    <div class="ml-confidence">Waiting for data...</div>
+                </div>
+                <span class="ml-status badge badge-info">Idle</span>
+            </div>
+            <div class="ml-card">
+                <div class="ml-icon">🛣️</div>
+                <div class="ml-info">
+                    <div class="ml-name">Line Detector</div>
+                    <div class="ml-confidence">Waiting for data...</div>
+                </div>
+                <span class="ml-status badge badge-info">Idle</span>
+            </div>
+            <div class="ml-card">
+                <div class="ml-icon">🚧</div>
+                <div class="ml-info">
+                    <div class="ml-name">Obstacle Recognizer</div>
+                    <div class="ml-confidence">Waiting for data...</div>
+                </div>
+                <span class="ml-status badge badge-info">Idle</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- System Log -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">📝 System Log</span>
+            <button class="btn btn-outline" onclick="document.getElementById('log-console').innerHTML=''">Clear</button>
+        </div>
+        <div class="log-console" id="log-console">
+            <div class="log-entry info">[System] Dashboard initialized</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,21 +1,37 @@
-# backend_python/config.py
-# All settings in one place — change once, works everywhere
+"""Backend configuration for AI Self-Driving Car Project."""
+import os
 
-# MySQL Database Settings
-DB_CONFIG = {
-    'host': 'localhost',
-    'user': 'root',           # Change if your MySQL username is different
-    'password': 'your_mysql_password_here',  # <-- CHANGE THIS TO YOUR PASSWORD
-    'database': 'fleet_db'
-}
+# Flask App Config
+DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'your-secret-key-change-in-production')
+SQLALCHEMY_DATABASE_URI = os.environ.get(
+    'DATABASE_URL',
+    'sqlite:///self_driving_car.db'
+)
+SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-# Backend API Settings (the brain)
-API_HOST = '0.0.0.0'
-API_PORT = 5000
+# Serial Communication
+SERIAL_PORT = os.environ.get('SERIAL_PORT', 'COM3')
+SERIAL_BAUDRATE = int(os.environ.get('SERIAL_BAUDRATE', '115200'))
+SERIAL_TIMEOUT = float(os.environ.get('SERIAL_TIMEOUT', '1.0'))
 
-# Arduino/Serial Settings (for when hardware arrives)
-SERIAL_PORT = 'COM3'      # Windows: COM3, Linux: /dev/ttyUSB0
-SERIAL_BAUD = 9600
+# WebSocket
+WS_HOST = os.environ.get('WS_HOST', '0.0.0.0')
+WS_PORT = int(os.environ.get('WS_PORT', '8765'))
 
-# Frontend URL
-FRONTEND_URL = 'http://localhost:5001'
+# ML Model Paths
+MODEL_DIR = os.path.join(os.path.dirname(__file__), '..', 'ml_training', 'models')
+COLOR_MODEL_PATH = os.path.join(MODEL_DIR, 'color_classifier.pkl')
+LINE_MODEL_PATH = os.path.join(MODEL_DIR, 'line_detector.pkl')
+OBSTACLE_MODEL_PATH = os.path.join(MODEL_DIR, 'obstacle_recognizer.pkl')
+DQN_MODEL_PATH = os.path.join(MODEL_DIR, 'dqn_agent.pt')
+
+# Sensor Thresholds
+OBSTACLE_DISTANCE_THRESHOLD = 30.0  # cm
+LINE_DETECTION_THRESHOLD = 127
+COLOR_CONFIDENCE_THRESHOLD = 0.75
+
+# Car Control
+MAX_SPEED = 100
+MIN_SPEED = 0
+TURN_ANGLE_MAX = 45

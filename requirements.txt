@@ -1,0 +1,10 @@
+# AI Self-Driving Car Project - Root Requirements
+# Install backend dependencies with: pip install -r backend_python/requirements.txt
+
+# For ML training notebooks
+jupyter==1.1.0
+notebook==7.4.0
+ipykernel==6.29.0
+
+# For hardware development (optional)
+platformio==6.1.0

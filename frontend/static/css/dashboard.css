@@ -1,0 +1,199 @@
+/* Dashboard-specific styles */
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-top: 20px;
+}
+
+.dashboard-main {
+    grid-column: 1 / -1;
+}
+
+.sensor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.sensor-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+}
+
+.sensor-icon {
+    font-size: 1.5rem;
+    margin-bottom: 8px;
+}
+
+.sensor-name {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.sensor-value {
+    font-size: 1.3rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.sensor-unit {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+/* Mode selector */
+.mode-selector {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+.mode-btn {
+    flex: 1;
+    padding: 12px;
+    background: var(--bg);
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.mode-btn:hover {
+    border-color: var(--primary);
+    color: var(--primary);
+}
+
+.mode-btn.active {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+/* Steering visualization */
+.steering-wheel {
+    width: 120px;
+    height: 120px;
+    margin: 20px auto;
+    border: 4px solid var(--primary);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: transform 0.3s ease;
+}
+
+.steering-wheel::after {
+    content: '';
+    width: 4px;
+    height: 50%;
+    background: var(--primary);
+    position: absolute;
+    top: 0;
+}
+
+.steering-label {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* Speed gauge */
+.speed-gauge {
+    width: 150px;
+    height: 150px;
+    margin: 0 auto;
+    position: relative;
+}
+
+.speed-gauge svg {
+    transform: rotate(-90deg);
+}
+
+.speed-value {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.speed-label {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 8px;
+}
+
+/* Log console */
+.log-console {
+    background: #000;
+    border-radius: var(--radius);
+    padding: 12px;
+    font-family: 'Consolas', 'Monaco', monospace;
+    font-size: 0.8rem;
+    color: #22c55e;
+    height: 200px;
+    overflow-y: auto;
+}
+
+.log-entry {
+    margin-bottom: 4px;
+    opacity: 0.9;
+}
+
+.log-entry.error { color: var(--danger); }
+.log-entry.warn { color: var(--warning); }
+.log-entry.info { color: var(--primary); }
+
+/* ML prediction cards */
+.ml-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    background: var(--bg);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+}
+
+.ml-icon {
+    font-size: 2rem;
+    width: 50px;
+    text-align: center;
+}
+
+.ml-info {
+    flex: 1;
+}
+
+.ml-name {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.ml-confidence {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+.ml-status {
+    font-size: 0.8rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+@media (max-width: 768px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
+    }
+}
