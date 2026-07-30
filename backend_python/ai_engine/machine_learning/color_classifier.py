@@ -1,64 +1,118 @@
-"""Color classification module for traffic light / sign detection."""
+"""Enhanced Traffic Signal Recognition with shape validation and noise robustness."""
 import cv2
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-import joblib
-import os
-
+import time
 
 class ColorClassifier:
-    """Classifies dominant colors in image regions (e.g. red/yellow/green lights)."""
+    """Detects Red, Yellow, and Green traffic signals with shape validation."""
 
-    def __init__(self, model_path=None):
-        self.model = None
+    def __init__(self, min_circularity=0.6, min_area_ratio=0.001):
         self.classes = ['red', 'yellow', 'green', 'none']
-        if model_path and os.path.exists(model_path):
-            self.load(model_path)
-        else:
-            self._init_default_model()
-
-    def _init_default_model(self):
-        """Initialize a basic untrained model."""
-        self.model = RandomForestClassifier(n_estimators=50, random_state=42)
-
-    def extract_features(self, image):
-        """Extract HSV histogram features from image."""
-        if isinstance(image, str):
-            image = cv2.imread(image)
-        image = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
-        h_hist = cv2.calcHist([image], [0], None, [16], [0, 180]).flatten()
-        s_hist = cv2.calcHist([image], [1], None, [16], [0, 256]).flatten()
-        v_hist = cv2.calcHist([image], [2], None, [16], [0, 256]).flatten()
-        features = np.concatenate([h_hist, s_hist, v_hist])
-        return features / (np.sum(features) + 1e-8)
-
-    def train(self, images, labels):
-        """Train the classifier on labeled color images."""
-        X = np.array([self.extract_features(img) for img in images])
-        y = np.array(labels)
-        self.model.fit(X, y)
-        self.classes = list(self.model.classes_)
+        self.min_circularity = min_circularity  # Filter non-circular blobs
+        self.min_area_ratio = min_area_ratio    # Min % of image area
+        
+        # Calibrated HSV ranges with wider coverage for real-world variance
+        self.color_ranges = {
+            'red': [
+                (np.array([0, 100, 50]), np.array([12, 255, 255])),
+                (np.array([168, 100, 50]), np.array([180, 255, 255]))
+            ],
+            'yellow': [
+                (np.array([18, 80, 80]), np.array([38, 255, 255]))
+            ],
+            'green': [
+                (np.array([38, 80, 50]), np.array([92, 255, 255]))
+            ]
+        }
+        # Morphological kernels
+        self.kernel_open = np.ones((5, 5), np.uint8)
+        self.kernel_close = np.ones((9, 9), np.uint8)
 
     def predict(self, image):
-        """Predict color class for a single image."""
-        features = self.extract_features(image).reshape(1, -1)
-        pred = self.model.predict(features)[0]
-        proba = self.model.predict_proba(features)[0]
-        confidence = np.max(proba)
-        return {'class': pred, 'confidence': float(confidence)}
-
-    def save(self, path):
-        """Save trained model to disk."""
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        joblib.dump({'model': self.model, 'classes': self.classes}, path)
-
-    def load(self, path):
-        """Load trained model from disk."""
-        data = joblib.load(path)
-        self.model = data['model']
-        self.classes = data['classes']
+        """Predicts the active traffic light color with bounding box and shape confidence."""
+        start_time = time.time()
+        
+        if isinstance(image, str):
+            image = cv2.imread(image)
+        if image is None:
+            return self._empty_result(0.0)
+            
+        # Lighting normalization
+        lab = cv2.cvtColor(image, cv2.COLOR_BGR2LAB)
+        l, a, b = cv2.split(lab)
+        clahe = cv2.createCLAHE(clipLimit=3.0, tileGridSize=(8, 8))
+        l = clahe.apply(l)
+        normalized = cv2.merge([l, a, b])
+        image_norm = cv2.cvtColor(normalized, cv2.COLOR_LAB2BGR)
+        
+        hsv = cv2.cvtColor(image_norm, cv2.COLOR_BGR2HSV)
+        total_pixels = image.shape[0] * image.shape[1]
+        
+        best_detection = None
+        best_score = 0.0
+        
+        for color, ranges in self.color_ranges.items():
+            # Build combined mask
+            mask = np.zeros(hsv.shape[:2], dtype=np.uint8)
+            for (lower, upper) in ranges:
+                mask = cv2.bitwise_or(mask, cv2.inRange(hsv, lower, upper))
+            
+            # Denoise: remove small specks, fill holes
+            mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.kernel_open)
+            mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.kernel_close)
+            
+            # Find connected components and score by circularity
+            contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            
+            for cnt in contours:
+                area = cv2.contourArea(cnt)
+                if area < total_pixels * self.min_area_ratio:
+                    continue
+                    
+                perimeter = cv2.arcLength(cnt, True)
+                if perimeter == 0:
+                    continue
+                    
+                circularity = 4 * np.pi * area / (perimeter ** 2)
+                if circularity < self.min_circularity:
+                    continue
+                
+                # Combined score: pixel density * circularity
+                pixel_count = cv2.countNonZero(mask)
+                density_score = min(1.0, pixel_count / (total_pixels * 0.05))
+                score = density_score * circularity
+                
+                if score > best_score:
+                    best_score = score
+                    x, y, w, h = cv2.boundingRect(cnt)
+                    best_detection = {
+                        'class': color,
+                        'confidence': round(float(score), 2),
+                        'bounding_box': [int(x), int(y), int(w), int(h)],
+                        'circularity': round(circularity, 2),
+                        'pixel_count': int(pixel_count)
+                    }
+        
+        processing_time = (time.time() - start_time) * 1000
+        
+        if best_detection:
+            best_detection['processing_time_ms'] = round(processing_time, 2)
+            return best_detection
+            
+        return self._empty_result(processing_time)
+    
+    def _empty_result(self, processing_time):
+        return {
+            'class': 'none',
+            'confidence': 1.0,
+            'bounding_box': [],
+            'circularity': 0.0,
+            'pixel_count': 0,
+            'processing_time_ms': round(processing_time, 2)
+        }
 
 
 if __name__ == '__main__':
-    clf = ColorClassifier()
-    print("ColorClassifier initialized.")
+    import sys
+    classifier = ColorClassifier()
+    print("ColorClassifier initialized with shape validation.")

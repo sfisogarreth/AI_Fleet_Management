@@ -1,0 +1,36 @@
+| File                         | Major Improvements                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`color_classifier.py`**    | CLAHE lighting normalization, morphological cleaning, circularity validation, bounding box output, multi-criteria confidence                                   |
+| **`line_detector.py`**       | Bird's-eye perspective transform, sliding window search, 2nd-degree polynomial fitting, temporal EMA smoothing, curvature-aware steering, confidence metric    |
+| **`obstacle_recognizer.py`** | Non-Maximum Suppression (NMS), temporal tracking (IoU-based), heuristic fallback with shape+color analysis, distance estimation, adaptive thresholding         |
+| **`environment.py`**         | Actuator lag physics, expanded state space (10 dims), LIDAR obstacle scanning, lane boundaries, curriculum learning, sensor noise, thermal model, jerk penalty |
+| **`dqn_agent.py`**           | **Dueling DQN** architecture, **Double DQN** updates, **Prioritized Experience Replay**, AdamW optimizer with scheduler, robust checkpointing                  |
+| **`train.py`**               | Fixed `DigitalTwinEnv` import, TensorBoard logging, curriculum progression, best-model saving, resume from checkpoint, detailed evaluation stats               |
+
+
+┌─────────────────┐     ┌──────────────────┐     ┌─────────────────┐
+│  SerialReader   │────▶│ StreamProcessor  │────▶│  Web Dashboard  │
+│  (Car/Hardware) │     │  (Radio Station) │     │  (JavaScript)   │
+└─────────────────┘     └──────────────────┘     └─────────────────┘
+         │                       │
+         ▼                       ▼
+┌─────────────────┐     ┌──────────────────┐
+│  DataValidator  │     │  DatabaseWriter  │
+│  (Security Guard)│     │  (Librarian)     │
+└─────────────────┘     └──────────────────┘
+         │                       │
+         └───────────┬───────────┘
+                     ▼
+            ┌─────────────────┐
+            │   SQLite File   │
+            │  (mazi_vision   │
+            │   pilot.db)     │
+            └─────────────────┘
+
+
+SerialReader talks to the car (or pretends to).
+DataValidator checks if the numbers make sense.
+StreamProcessor broadcasts live data to the dashboard.
+DatabaseWriter files everything into SQLite in the background.
+connection.py + models.py define how the database looks.
+SQL migrations build the database tables the first time.

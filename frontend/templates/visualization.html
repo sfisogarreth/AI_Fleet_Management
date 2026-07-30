@@ -1,69 +1,49 @@
 {% extends "base.html" %}
-
-{% block title %}Visualization - AI Self-Driving Car{% endblock %}
+{% block title %}Track Map — MAZI VisionPilot{% endblock %}
 {% block extra_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
 {% endblock %}
-{% block extra_js %}
-<script src="{{ url_for('static', filename='js/visualization.js') }}"></script>
-{% endblock %}
 
 {% block content %}
-<div class="grid grid-2">
-    <div class="card">
-        <div class="card-header">
-            <span class="card-title">📈 Speed Over Time</span>
+<div class="visualization-container">
+    <div class="card" style="padding: 0; overflow: hidden;">
+        <div class="card-header" style="margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 12px;">
+            <span class="card-title">🏁 70m Track Visualization</span>
+            <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                <span class="badge badge-info" id="map-fps">-- FPS</span>
+                <span style="font-size: 0.8rem; color: var(--text-muted);">Scroll to zoom • Drag to pan</span>
+                <button onclick="resetCamera()" class="btn btn-sm btn-outline">Reset View</button>
+            </div>
         </div>
-        <canvas id="speed-chart" width="500" height="250" style="width:100%; max-width:500px;"></canvas>
-    </div>
 
-    <div class="card">
-        <div class="card-header">
-            <span class="card-title">📏 Distance Sensor Over Time</span>
+        <div class="map-wrapper">
+            <canvas id="track-map"></canvas>
+            
+            <!-- HUD Overlay -->
+            <div class="hud-overlay">
+                <h4>📡 Telemetry HUD</h4>
+                <div class="hud-row"><span>World X:</span> <b id="hud-x">0.00</b> m</div>
+                <div class="hud-row"><span>World Y:</span> <b id="hud-y">0.00</b> m</div>
+                <div class="hud-row"><span>Heading:</span> <b id="hud-heading">0.00</b>°</div>
+                <div class="hud-row"><span>Speed:</span> <b id="hud-speed">0.00</b> m/s</div>
+                <hr>
+                <div class="hud-row"><span>Radar:</span> <b id="hud-radar">Clear</b></div>
+                <div class="hud-row"><span>Zone:</span> <b id="hud-zone" class="safe">SAFE</b></div>
+            </div>
+            
+            <!-- Legend -->
+            <div class="legend-overlay">
+                <div class="legend-item"><span class="legend-line" style="background: #fff;"></span> Track Centerline</div>
+                <div class="legend-item"><span class="legend-line" style="background: #00ffcc;"></span> Driven Path</div>
+                <div class="legend-item"><span class="legend-line" style="background: #ff0044; border-style: dashed; height: 2px; border-top: 2px dashed #ff0044; background: transparent;"></span> Predicted Path</div>
+                <div class="legend-item"><span class="legend-dot" style="background: #0077ff;"></span> Car Position</div>
+                <div class="legend-item"><span class="legend-dot" style="background: rgba(255,255,0,0.4);"></span> Sensor Cone</div>
+            </div>
         </div>
-        <canvas id="sensor-chart" width="500" height="250" style="width:100%; max-width:500px;"></canvas>
     </div>
 </div>
+{% endblock %}
 
-<div class="card" style="margin-top: 20px;">
-    <div class="card-header">
-        <span class="card-title">📊 ML Model Performance</span>
-    </div>
-    <div class="table-container">
-        <table class="table" id="performance-table">
-            <thead>
-                <tr>
-                    <th>Model</th>
-                    <th>Prediction</th>
-                    <th>Confidence</th>
-                    <th>Processing Time</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    <td>Color Classifier</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td><span class="badge badge-info">Idle</span></td>
-                </tr>
-                <tr>
-                    <td>Line Detector</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td><span class="badge badge-info">Idle</span></td>
-                </tr>
-                <tr>
-                    <td>Obstacle Recognizer</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td>--</td>
-                    <td><span class="badge badge-info">Idle</span></td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-</div>
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/visualization.js') }}"></script>
 {% endblock %}

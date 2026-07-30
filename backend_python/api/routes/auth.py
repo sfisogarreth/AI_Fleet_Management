@@ -1,80 +1,130 @@
-"""Authentication routes for the API."""
-from flask import Blueprint, request, jsonify
+"""Authentication API — using Flask-JWT-Extended."""
+from flask import Blueprint, request, jsonify, current_app
 from functools import wraps
-import jwt
 import datetime
+import re
 from database.models import User
-from database.connection import get_db
-import config
+from database.connection import db
+from config import get_config
+
+from flask_jwt_extended import (
+    create_access_token, jwt_required, get_jwt_identity,
+    verify_jwt_in_request
+)
 
 auth_bp = Blueprint('auth', __name__)
+_config = get_config()
 
 
 def token_required(f):
-    """Decorator to require JWT token for protected routes."""
     @wraps(f)
     def decorated(*args, **kwargs):
-        token = request.headers.get('Authorization')
-        if not token:
-            return jsonify({'message': 'Token is missing'}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header:
+            return jsonify({'success': False, 'message': 'Authentication token is missing'}), 401
+        
+        parts = auth_header.split()
+        if len(parts) != 2 or parts[0].lower() != 'bearer':
+            return jsonify({'success': False, 'message': 'Token malformed'}), 401
+        
         try:
-            token = token.split(' ')[1] if ' ' in token else token
-            data = jwt.decode(token, config.SECRET_KEY, algorithms=['HS256'])
-        except jwt.ExpiredSignatureError:
-            return jsonify({'message': 'Token has expired'}), 401
-        except jwt.InvalidTokenError:
-            return jsonify({'message': 'Token is invalid'}), 401
+            verify_jwt_in_request()
+        except Exception:
+            return jsonify({'success': False, 'message': 'Token is invalid or expired.'}), 401
+            
         return f(*args, **kwargs)
     return decorated
 
 
+def _validate_password(password):
+    if len(password) < 8:
+        return False, "Password must be at least 8 characters long."
+    if not re.search(r'[A-Z]', password):
+        return False, "Password must contain at least one uppercase letter."
+    if not re.search(r'[a-z]', password):
+        return False, "Password must contain at least one lowercase letter."
+    if not re.search(r'\d', password):
+        return False, "Password must contain at least one number."
+    return True, None
+
+
 @auth_bp.route('/register', methods=['POST'])
 def register():
-    """Register a new user."""
     data = request.get_json()
-    username = data.get('username')
+    username = (data.get('username') or '').strip().lower()
     password = data.get('password')
-
+    
     if not username or not password:
-        return jsonify({'message': 'Username and password required'}), 400
-
-    db = get_db()
-    if User.query.filter_by(username=username).first():
-        return jsonify({'message': 'Username already exists'}), 409
-
-    user = User(username=username)
-    user.set_password(password)
-    db.session.add(user)
-    db.session.commit()
-
-    return jsonify({'message': 'User registered successfully'}), 201
+        return jsonify({'success': False, 'message': 'Username and password are required.'}), 400
+    
+    if len(username) < 3:
+        return jsonify({'success': False, 'message': 'Username must be at least 3 characters.'}), 400
+    
+    valid, msg = _validate_password(password)
+    if not valid:
+        return jsonify({'success': False, 'message': msg}), 400
+    
+    existing = User.query.filter_by(username=username).first()
+    if existing:
+        return jsonify({'success': False, 'message': 'Registration failed. Please try a different username.'}), 409
+    
+    try:
+        user = User(username=username)
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'User registered successfully.'}), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'An error occurred. Please try again.'}), 500
 
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    """Login and get JWT token."""
     data = request.get_json()
-    username = data.get('username')
+    username = (data.get('username') or '').strip().lower()
     password = data.get('password')
-
+    
+    if not username or not password:
+        return jsonify({'success': False, 'message': 'Invalid credentials.'}), 401
+    
     user = User.query.filter_by(username=username).first()
+    
     if not user or not user.check_password(password):
-        return jsonify({'message': 'Invalid credentials'}), 401
-
-    token = jwt.encode(
-        {'user_id': user.id, 'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=24)},
-        config.SECRET_KEY,
-        algorithm='HS256'
+        return jsonify({'success': False, 'message': 'Invalid credentials.'}), 401
+    
+    token = create_access_token(
+        identity=str(user.id),
+        expires_delta=datetime.timedelta(seconds=_config.JWT_ACCESS_TOKEN_EXPIRES)
     )
-
-    return jsonify({'token': token, 'user': {'id': user.id, 'username': user.username}})
+    
+    return jsonify({
+        'success': True,
+        'token': token,
+        'user': {
+            'id': user.id,
+            'username': user.username,
+            'is_admin': user.is_admin
+        }
+    })
 
 
 @auth_bp.route('/profile', methods=['GET'])
-@token_required
+@jwt_required()
 def profile():
-    """Get current user profile."""
-    token = request.headers.get('Authorization').split(' ')[1]
-    data = jwt.decode(token, config.SECRET_KEY, algorithms=['HS256'])
-    user = User.query.get(data['user_id'])
-    return jsonify({'id': user.id, 'username': user.username, 'created_at': user.created_at.isoformat()})
+    user_id = get_jwt_identity()
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify({'success': False, 'message': 'User not found.'}), 404
+    return jsonify({'success': True, 'user': user.to_dict()})
+
+
+@auth_bp.route('/refresh', methods=['POST'])
+@jwt_required(refresh=True)
+def refresh_token():
+    user_id = get_jwt_identity()
+    user = User.query.get(int(user_id))
+    if not user:
+        return jsonify({'success': False, 'message': 'User not found.'}), 404
+    new_token = create_access_token(identity=str(user_id))
+    return jsonify({'success': True, 'token': new_token})

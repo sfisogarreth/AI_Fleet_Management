@@ -1,5 +1,6 @@
 /**
- * Obstacle Detector - Ultrasonic-based collision avoidance
+ * Enhanced Obstacle Detector with hysteresis, trend analysis,
+ * and velocity-based approach planning
  */
 #ifndef OBSTACLE_DETECTOR_H
 #define OBSTACLE_DETECTOR_H
@@ -11,41 +12,98 @@
 class ObstacleDetector {
 private:
     SensorManager* sensors = nullptr;
-    float lastDistance = 400.0;
+    float lastDistance = 400.0f;
+    float filteredDistance = 400.0f;
+    float distanceVelocity = 0.0f;  // cm/s (negative = approaching)
     unsigned long lastReadTime = 0;
+    
+    // Hysteresis state
+    bool obstacleDetected = false;
+    bool criticalDetected = false;
+    
+    // Exponential smoothing
+    const float alpha = 0.3f;
+    const float velocityAlpha = 0.2f;
 
 public:
-    void init() {
-        // Initialized in SensorManager
-    }
+    void init() {}
 
     void setSensorManager(SensorManager* sm) {
         sensors = sm;
     }
 
-    float getDistance() {
-        if (sensors && millis() - lastReadTime > 50) {
-            lastDistance = sensors->readUltrasonic();
-            lastReadTime = millis();
+    float update() {
+        if (!sensors) return filteredDistance;
+        
+        unsigned long now = millis();
+        float dt = (now - lastReadTime) / 1000.0f;
+        if (dt < 0.05f) return filteredDistance;  // Max 20Hz update
+        
+        float raw = sensors->readUltrasonic();
+        
+        // Compute approach velocity
+        if (dt > 0) {
+            float instantVel = (filteredDistance - raw) / dt;  // cm/s
+            distanceVelocity = velocityAlpha * instantVel + (1.0f - velocityAlpha) * distanceVelocity;
         }
-        return lastDistance;
+        
+        // Low-pass filter
+        filteredDistance = alpha * raw + (1.0f - alpha) * filteredDistance;
+        lastDistance = raw;
+        lastReadTime = now;
+
+        // Hysteresis for obstacle detection
+        if (!obstacleDetected && filteredDistance < (OBSTACLE_DISTANCE_CM - OBSTACLE_HYSTERESIS_CM)) {
+            obstacleDetected = true;
+        } else if (obstacleDetected && filteredDistance > (OBSTACLE_DISTANCE_CM + OBSTACLE_HYSTERESIS_CM)) {
+            obstacleDetected = false;
+        }
+
+        // Critical detection
+        if (!criticalDetected && filteredDistance < OBSTACLE_CRITICAL_CM) {
+            criticalDetected = true;
+        } else if (criticalDetected && filteredDistance > (OBSTACLE_CRITICAL_CM + OBSTACLE_HYSTERESIS_CM)) {
+            criticalDetected = false;
+        }
+
+        return filteredDistance;
     }
 
-    bool isObstacleDetected(float threshold = OBSTACLE_DISTANCE_CM) {
-        return getDistance() < threshold;
+    float getDistance() { return filteredDistance; }
+    float getRawDistance() { return lastDistance; }
+    float getApproachVelocity() { return distanceVelocity; }
+    
+    bool isObstacleDetected() { return obstacleDetected; }
+    bool isCritical() { return criticalDetected; }
+    
+    float getTimeToCollision() {
+        if (distanceVelocity < 1.0f) return 999.0f;  // Not approaching or too slow
+        return filteredDistance / distanceVelocity;     // seconds
     }
 
-    bool isCritical(float threshold = 10.0) {
-        return getDistance() < threshold;
+    float getRecommendedSpeed() {
+        float dist = filteredDistance;
+        float ttc = getTimeToCollision();
+        
+        // Emergency stop
+        if (criticalDetected) return 0;
+        
+        // Time-based deceleration
+        if (ttc < 1.0f) return 0;
+        if (ttc < 2.0f) return 30;
+        
+        // Distance-based
+        if (dist < 20) return 20;
+        if (dist < 40) return 50;
+        if (dist < 80) return 100;
+        return 150;
     }
 
-    float getApproachSpeed() {
-        // Return recommended speed based on distance
-        float dist = getDistance();
-        if (dist < 10) return 0;
-        if (dist < 30) return 20;
-        if (dist < 60) return 50;
-        return 100;
+    void reset() {
+        filteredDistance = 400.0f;
+        distanceVelocity = 0.0f;
+        obstacleDetected = false;
+        criticalDetected = false;
     }
 };
 

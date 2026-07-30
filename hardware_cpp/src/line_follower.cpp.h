@@ -1,5 +1,6 @@
 /**
- * Line Follower - IR sensor array for lane detection
+ * Enhanced Line Follower with PID control, line loss detection,
+ * and memory-based recovery
  */
 #ifndef LINE_FOLLOWER_H
 #define LINE_FOLLOWER_H
@@ -10,52 +11,92 @@
 
 class LineFollower {
 private:
-    int sensorValues[5];
-    int weights[5] = {-2, -1, 0, 1, 2};
     SensorManager* sensors = nullptr;
+    int sensorValues[5];
+    
+    // PID for steering
+    float Kp = 35.0f;
+    float Ki = 0.0f;
+    float Kd = 8.0f;
+    float lastError = 0;
+    float integral = 0;
+    
+    // State
+    bool lineDetected = false;
+    unsigned long lineLostTime = 0;
+    int lastKnownDirection = 0;  // -1 left, 1 right
+    float lastSteering = 0;
 
 public:
-    void init() {
-        // Sensors initialized in SensorManager
-    }
+    void init() {}
 
     void setSensorManager(SensorManager* sm) {
         sensors = sm;
     }
 
-    int* readSensors() {
-        if (sensors) {
-            for (int i = 0; i < 5; i++) {
-                sensorValues[i] = sensors->readLineSensor(i);
+    void readSensors() {
+        if (!sensors) return;
+        for (int i = 0; i < 5; i++) {
+            sensorValues[i] = sensors->readLineSensor(i);
+        }
+        lineDetected = sensors->isLineDetected(sensorValues);
+        
+        if (lineDetected) {
+            // Determine dominant side for memory
+            float pos = sensors->getLinePosition(sensorValues);
+            lastKnownDirection = (pos > 0) ? 1 : -1;
+            lineLostTime = 0;
+        } else if (lineLostTime == 0) {
+            lineLostTime = millis();
+        }
+    }
+
+    int* getValues() { return sensorValues; }
+
+    float calculateSteering() {
+        if (!sensors) return 0;
+        
+        readSensors();
+
+        if (!lineDetected) {
+            // Line lost - search pattern or hold last direction
+            if (millis() - lineLostTime > LINE_LOSS_TIMEOUT_MS) {
+                // Full loss - gentle search
+                float searchAngle = sin(millis() / 500.0f) * 20.0f;
+                return searchAngle;
             }
+            // Brief loss - continue last known direction
+            return lastKnownDirection * 15.0f;
         }
-        return sensorValues;
+
+        float position = sensors->getLinePosition(sensorValues);  // -1 to +1
+        
+        // Scale to steering angle range (-45 to +45)
+        float error = position * 45.0f;  // Error in degrees
+
+        // PID
+        float P = Kp * error;
+        integral += error * 0.01f;  // 10ms dt
+        integral = constrain(integral, -10, 10);
+        float I = Ki * integral;
+        float D = Kd * (error - lastError) / 0.01f;
+        lastError = error;
+
+        float steering = P + I + D;
+        steering = constrain(steering, -45.0f, 45.0f);
+        lastSteering = steering;
+        
+        return steering;
     }
 
-    int calculateSteering(int* values) {
-        // Weighted average for line position
-        long weightedSum = 0;
-        long total = 0;
-
-        for (int i = 0; i < 5; i++) {
-            // Invert: lower ADC = darker (line detected)
-            int inverted = 4095 - values[i];
-            weightedSum += inverted * weights[i];
-            total += inverted;
-        }
-
-        if (total == 0) return 0; // No line detected
-
-        float position = (float)weightedSum / total; // Range: -2 to +2
-        int steeringAngle = (int)(position * 22.5); // Map to -45 to +45 degrees
-        return constrain(steeringAngle, -45, 45);
+    bool isOnLine() { return lineDetected; }
+    
+    float getLinePosition() {
+        return sensors ? sensors->getLinePosition(sensorValues) : 0;
     }
 
-    bool isOnLine(int* values) {
-        for (int i = 0; i < 5; i++) {
-            if (values[i] < LINE_THRESHOLD) return true;
-        }
-        return false;
+    void setPID(float p, float i, float d) {
+        Kp = p; Ki = i; Kd = d;
     }
 };
 

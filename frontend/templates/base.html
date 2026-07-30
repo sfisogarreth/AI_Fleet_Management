@@ -2,20 +2,48 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}AI Self-Driving Car{% endblock %}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b1120">
+    <meta name="description" content="MAZI VisionPilot - AI Self-Driving Digital Twin">
+    <title>{% block title %}MAZI VisionPilot{% endblock %}</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
     <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
     {% block extra_css %}{% endblock %}
 </head>
 <body>
+    <!-- Flash Messages -->
+    <div id="flash-container" class="flash-container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="flash flash-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
     <header class="header">
-        <h1>AI Self-Driving Car</h1>
+        <div class="brand">
+            <span class="brand-icon">🚗</span>
+            <h1>MAZI VisionPilot</h1>
+            <span class="brand-badge">Digital Twin</span>
+        </div>
+        
         <nav class="nav-links">
             <a href="/" class="{% if request.endpoint == 'index' %}active{% endif %}">Dashboard</a>
-            <a href="/visualization">Visualization</a>
-            <a href="/api/docs">API Docs</a>
-            <span id="clock" style="color: var(--text-muted); font-size: 0.9rem;"></span>
+            <a href="/visualization" class="{% if request.endpoint == 'visualization' %}active{% endif %}">Track Map</a>
+            <a href="/api/docs" target="_blank">API Docs</a>
         </nav>
+        
+        <div class="header-actions">
+            <span id="clock" class="clock">00:00:00</span>
+            <span id="ws-status" class="badge badge-danger">● Offline</span>
+            <button onclick="logout()" class="btn btn-sm btn-outline">Logout</button>
+        </div>
     </header>
 
     <main class="container">
@@ -23,7 +51,50 @@
     </main>
 
     <script src="{{ url_for('static', filename='js/websocket.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
     {% block extra_js %}{% endblock %}
+    
+    <script>
+        // Live clock
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.toLocaleTimeString('en-GB', { 
+                hour12: false,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Logout helper
+        function logout() {
+            if (window.twinStreamer) window.twinStreamer.disconnect(1000, 'User logout');
+            localStorage.removeItem('token');
+            window.location.href = '/login';
+        }
+
+        // Auto-redirect if not logged in
+        const publicPaths = ['/login', '/register', '/api/docs'];
+        const currentPath = window.location.pathname;
+        if (!publicPaths.some(p => currentPath.startsWith(p)) && !localStorage.getItem('token')) {
+            window.location.href = '/login';
+        }
+
+        // Keyboard shortcut help
+        document.addEventListener('keydown', (e) => {
+            if (e.key === '?' && !['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+                e.preventDefault();
+                alert(`Keyboard Shortcuts:
+Space — Emergency Stop
+M — Manual Mode
+A — Auto Mode
+S — Assist Mode
+↑/↓ — Speed +/- 5%
+←/→ — Steering +/- 2°
+? — This help`);
+            }
+        });
+    </script>
 </body>
 </html>

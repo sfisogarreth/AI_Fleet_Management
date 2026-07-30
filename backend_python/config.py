@@ -1,37 +1,30 @@
-"""Backend configuration for AI Self-Driving Car Project."""
 import os
 
-# Flask App Config
-DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
-SECRET_KEY = os.environ.get('SECRET_KEY', 'your-secret-key-change-in-production')
-SQLALCHEMY_DATABASE_URI = os.environ.get(
-    'DATABASE_URL',
-    'sqlite:///self_driving_car.db'
-)
-SQLALCHEMY_TRACK_MODIFICATIONS = False
+class Config:
+    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-me')
+    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'jwt-secret-change-me')
+    JWT_ACCESS_TOKEN_EXPIRES = 28800
+    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL', 'sqlite:///mazi.db')
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    LOG_LEVEL = 'INFO'
+    LOG_FORMAT = '%(asctime)s [%(levelname)s] %(name)s: %(message)s'
+    CORS_ORIGINS = ["http://127.0.0.1:5000", "http://localhost:5000"]
+    CORS_SUPPORTS_CREDENTIALS = True
+    OBSTACLE_MODEL_PATH = 'models/yolov8n.pt'
+    LINE_DETECTION_THRESHOLD = 127
 
-# Serial Communication
-SERIAL_PORT = os.environ.get('SERIAL_PORT', 'COM3')
-SERIAL_BAUDRATE = int(os.environ.get('SERIAL_BAUDRATE', '115200'))
-SERIAL_TIMEOUT = float(os.environ.get('SERIAL_TIMEOUT', '1.0'))
+class DevelopmentConfig(Config):
+    DEBUG = True
 
-# WebSocket
-WS_HOST = os.environ.get('WS_HOST', '0.0.0.0')
-WS_PORT = int(os.environ.get('WS_PORT', '8765'))
+class ProductionConfig(Config):
+    DEBUG = False
 
-# ML Model Paths
-MODEL_DIR = os.path.join(os.path.dirname(__file__), '..', 'ml_training', 'models')
-COLOR_MODEL_PATH = os.path.join(MODEL_DIR, 'color_classifier.pkl')
-LINE_MODEL_PATH = os.path.join(MODEL_DIR, 'line_detector.pkl')
-OBSTACLE_MODEL_PATH = os.path.join(MODEL_DIR, 'obstacle_recognizer.pkl')
-DQN_MODEL_PATH = os.path.join(MODEL_DIR, 'dqn_agent.pt')
+config_by_name = {
+    'development': DevelopmentConfig,
+    'production': ProductionConfig,
+    'testing': DevelopmentConfig
+}
 
-# Sensor Thresholds
-OBSTACLE_DISTANCE_THRESHOLD = 30.0  # cm
-LINE_DETECTION_THRESHOLD = 127
-COLOR_CONFIDENCE_THRESHOLD = 0.75
-
-# Car Control
-MAX_SPEED = 100
-MIN_SPEED = 0
-TURN_ANGLE_MAX = 45
+def get_config():
+    env = os.environ.get('FLASK_ENV', 'development')
+    return config_by_name.get(env, DevelopmentConfig)()
